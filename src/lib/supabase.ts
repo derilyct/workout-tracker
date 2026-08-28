@@ -8,7 +8,8 @@ export const supabase = createClient(
     auth: {
       persistSession: true,
       autoRefreshToken: true,
-      detectSessionInUrl: false,
+      // Required for email confirmation and password-recovery redirects.
+      detectSessionInUrl: true,
     },
   }
 );

@@ -39,14 +39,24 @@ export default function App() {
 
   // Subscribe to auth state
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setAuthLoading(false);
-    });
+    let mounted = true;
+    supabase.auth.getSession()
+      .then(({ data }) => {
+        if (mounted) setSession(data.session);
+      })
+      .catch((error) => {
+        console.error("[auth] Failed to restore session:", error);
+      })
+      .finally(() => {
+        if (mounted) setAuthLoading(false);
+      });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession);
+      if (mounted) setSession(newSession);
     });
-    return () => sub.subscription.unsubscribe();
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   const handleLogout = useCallback(async () => {

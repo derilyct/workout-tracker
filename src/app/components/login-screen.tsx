@@ -10,6 +10,7 @@ export function LoginScreen({ darkMode }: LoginScreenProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSignIn = async () => {
@@ -19,12 +20,24 @@ export function LoginScreen({ darkMode }: LoginScreenProps) {
     }
     setLoading(true);
     setError("");
-    const { error: err } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    if (err) setError(err.message);
-    setLoading(false);
+    setMessage("");
+    try {
+      const { error: err } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (err) {
+        setError(
+          err.message.toLowerCase().includes("email not confirmed")
+            ? "Confirm your email before signing in. Check your inbox for the confirmation link."
+            : err.message
+        );
+      }
+    } catch {
+      setError("Unable to reach the sign-in service. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleCreate = async () => {
@@ -38,21 +51,30 @@ export function LoginScreen({ darkMode }: LoginScreenProps) {
     }
     setLoading(true);
     setError("");
-    const { error: err } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        emailRedirectTo: window.location.origin,
-      },
-    });
-    if (err) setError(err.message);
-    setLoading(false);
+    setMessage("");
+    try {
+      const { data, error: err } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          emailRedirectTo: window.location.origin,
+        },
+      });
+      if (err) {
+        setError(err.message);
+      } else if (!data.session) {
+        setMessage("Account created. Check your email and select the confirmation link before signing in.");
+      }
+    } catch {
+      setError("Unable to reach the sign-up service. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") {
-      handleSignIn();
-    }
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!loading) void handleSignIn();
   };
 
   return (
@@ -116,6 +138,7 @@ export function LoginScreen({ darkMode }: LoginScreenProps) {
           </div>
         </div>
 
+        <form className="flex flex-col gap-[34px] items-center" onSubmit={handleSubmit}>
         {/* Input fields */}
         <div className="flex items-start justify-center relative shrink-0">
           <div
@@ -136,7 +159,8 @@ export function LoginScreen({ darkMode }: LoginScreenProps) {
                   placeholder="Email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  onKeyDown={handleKeyDown}
+                  autoComplete="email"
+                  disabled={loading}
                   className={`font-['Inter',sans-serif] text-[12px] text-center bg-transparent outline-none w-full ${
                     darkMode
                       ? "text-white placeholder-[#666]"
@@ -166,7 +190,8 @@ export function LoginScreen({ darkMode }: LoginScreenProps) {
                   placeholder="Password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  onKeyDown={handleKeyDown}
+                  autoComplete="current-password"
+                  disabled={loading}
                   className={`font-['Inter',sans-serif] text-[12px] text-center bg-transparent outline-none w-full ${
                     darkMode
                       ? "text-white placeholder-[#666]"
@@ -181,15 +206,21 @@ export function LoginScreen({ darkMode }: LoginScreenProps) {
 
         {/* Error message */}
         {error && (
-          <div className="font-['Inter',sans-serif] text-[13px] text-red-500 text-center" style={{ fontWeight: 600 }}>
+          <div role="alert" className="max-w-[300px] font-['Inter',sans-serif] text-[13px] text-red-500 text-center" style={{ fontWeight: 600 }}>
             {error}
+          </div>
+        )}
+        {message && (
+          <div role="status" className="max-w-[300px] font-['Inter',sans-serif] text-[13px] text-[#008ede] text-center" style={{ fontWeight: 600 }}>
+            {message}
           </div>
         )}
 
         {/* Buttons */}
         <div className="flex gap-[34px] items-center justify-center relative shrink-0">
           <button
-            onClick={handleCreate}
+            type="button"
+            onClick={() => void handleCreate()}
             disabled={loading}
             className={`px-[16px] py-[8px] font-['Inter',sans-serif] text-[20px] text-[#008ede] cursor-pointer border-none transition-opacity ${
               darkMode ? "bg-[#1e1e2e]" : "bg-white"
@@ -199,7 +230,7 @@ export function LoginScreen({ darkMode }: LoginScreenProps) {
             Create
           </button>
           <button
-            onClick={handleSignIn}
+            type="submit"
             disabled={loading}
             className={`bg-[#008ede] px-[16px] py-[8px] font-['Inter',sans-serif] text-[20px] text-white cursor-pointer border-none transition-opacity ${
               loading ? "opacity-50" : "hover:bg-[#007acc]"
@@ -209,6 +240,7 @@ export function LoginScreen({ darkMode }: LoginScreenProps) {
             Sign in
           </button>
         </div>
+        </form>
       </div>
     </div>
   );
